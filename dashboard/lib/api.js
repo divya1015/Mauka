@@ -1,0 +1,86 @@
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000/api';
+
+async function request(path, { method = 'GET', body, token } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+  });
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload.success === false) {
+    const message = payload?.error?.message || `Request failed (${res.status})`;
+    throw new Error(message);
+  }
+  return payload;
+}
+
+export const adminApi = {
+  login: (email, password) =>
+    request('/auth/login', { method: 'POST', body: { email, password } }),
+
+  getMe: (token) => request('/users/me', { token }),
+
+  updateMe: (token, data) =>
+    request('/users/me', { method: 'PATCH', body: data, token }),
+
+  saveOnboarding: (token, data) =>
+    request('/users/onboarding', { method: 'POST', body: data, token }),
+
+  getMetrics: (token) => request('/admin/metrics', { token }),
+
+  getIndiaLocations: () => request('/locations/india'),
+
+  listOpportunities: (token, params = {}) => {
+    const query = new URLSearchParams();
+    if (params.verificationStatus) query.set('verificationStatus', params.verificationStatus);
+    if (params.listingStatus) query.set('listingStatus', params.listingStatus);
+    if (params.category) query.set('category', params.category);
+    if (params.state) query.set('state', params.state);
+    if (params.city) query.set('city', params.city);
+    if (params.q) query.set('q', params.q);
+    const qs = query.toString();
+    return request(`/admin/opportunities${qs ? `?${qs}` : ''}`, { token });
+  },
+
+  createDraft: (token, data) =>
+    request('/admin/opportunities', { method: 'POST', body: data, token }),
+
+  syncPublicJobs: (token) =>
+    request('/admin/sync/remotive', { method: 'POST', token }),
+
+  syncRssFeed: (token, { feedUrl, city, category }) =>
+    request('/admin/sync/rss', { method: 'POST', body: { feedUrl, city, category }, token }),
+
+  syncEvents: (token, { query, city } = {}) =>
+    request('/admin/sync/events', { method: 'POST', body: { query, city }, token }),
+
+  syncCityJobs: (token, { city, state } = {}) =>
+    request('/admin/sync/jsearch', { method: 'POST', body: { city, state }, token }),
+
+  approveAllPending: (token) =>
+    request('/admin/opportunities/approve-all', { method: 'POST', token }),
+
+  approve: (token, id, notes) =>
+    request(`/admin/opportunities/${id}/approve`, { method: 'POST', body: { notes }, token }),
+
+  reject: (token, id, notes) =>
+    request(`/admin/opportunities/${id}/reject`, { method: 'POST', body: { notes }, token }),
+
+  expire: (token, id, notes) =>
+    request(`/admin/opportunities/${id}/expire`, { method: 'POST', body: { notes }, token }),
+
+  listAuditLogs: (token) => request('/admin/audit-logs', { token }),
+
+  listReports: (token) => request('/admin/reports', { token }),
+
+  submitPublicOpportunity: (data) =>
+    request('/opportunities/submit', { method: 'POST', body: data }),
+};
