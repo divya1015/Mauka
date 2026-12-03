@@ -26,6 +26,9 @@ export const adminApi = {
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: { email, password } }),
 
+  register: (data) =>
+    request('/auth/register', { method: 'POST', body: data }),
+
   getMe: (token) => request('/users/me', { token }),
 
   updateMe: (token, data) =>

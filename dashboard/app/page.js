@@ -34,9 +34,15 @@ const CATEGORY_LABELS = {
 export default function AdminDashboardPage() {
   const [mounted, setMounted] = useState(false);
   const [token, setToken] = useState('');
+  const [authMode, setAuthMode] = useState('login');
+  const [signupName, setSignupName] = useState('');
+  const [signupCity, setSignupCity] = useState('Jaipur');
+  const [signupState, setSignupState] = useState('Rajasthan');
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const [tab, setTab] = useState('queue');
@@ -149,14 +155,48 @@ export default function AdminDashboardPage() {
   async function handleLogin(e) {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
     setLoading(true);
     try {
       const res = await adminApi.login(email, password);
       if (res.data.user.role !== 'admin') {
-        throw new Error('Admin role required to access this dashboard.');
+        throw new Error('Admin role required to access this console. Use Discover or Submit pages for standard accounts.');
       }
       window.localStorage.setItem(TOKEN_KEY, res.data.token);
       setToken(res.data.token);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSignup(e) {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    if (password.length < 8) {
+      setAuthError('Password must be at least 8 characters.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await adminApi.register({
+        name: signupName.trim(),
+        email: email.trim(),
+        password,
+        city: signupCity.trim() || 'Jaipur',
+        state: signupState.trim() || 'Rajasthan',
+      });
+      if (res.data.user.role === 'admin') {
+        window.localStorage.setItem(TOKEN_KEY, res.data.token);
+        setToken(res.data.token);
+      } else {
+        setAuthNotice(
+          `Account created for ${res.data.user.email}! Standard accounts can browse Discover & Submit opportunities; ask an admin to grant Admin access for console login.`
+        );
+        setAuthMode('login');
+      }
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -355,56 +395,249 @@ export default function AdminDashboardPage() {
 
   if (!token) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div className="card" style={{ width: '100%', maxWidth: 420, padding: 28, boxShadow: 'var(--shadow-md)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-            <img src="/mauka-logo.png" alt="MAUKA logo" width={48} height={48} style={{ borderRadius: 12 }} />
-            <div>
-              <h1 style={{ margin: 0, fontSize: 22 }}>MAUKA Admin</h1>
-              <div style={{ color: 'var(--muted)', fontSize: 12 }}>Verified Opportunity Intelligence</div>
+      <main className="auth-page">
+        <section className="auth-hero">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 24 }}>
+              <img
+                src="/mauka-logo.png"
+                alt="MAUKA logo"
+                width={52}
+                height={52}
+                style={{ borderRadius: 14, boxShadow: '0 8px 24px rgba(0,0,0,0.28)' }}
+              />
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>MAUKA</div>
+                <div style={{ fontSize: 12.5, color: '#c7d2fe' }}>Verified Opportunity Intelligence</div>
+              </div>
+            </div>
+
+            <div className="auth-hero-pill">
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#34d399' }} />
+              Jaipur-First • All-India Coverage
+            </div>
+
+            <h1 style={{ fontSize: 34, lineHeight: 1.18, margin: '18px 0 12px', fontWeight: 800, letterSpacing: '-0.02em' }}>
+              Curate &amp; verify India&apos;s most trusted opportunities.
+            </h1>
+            <p style={{ margin: 0, color: '#cbd5e1', fontSize: 15, lineHeight: 1.6, maxWidth: 460 }}>
+              Manage live auto-synced feeds, review organizer submissions, moderate user reports, and keep every deadline verified.
+            </p>
+
+            <div className="auth-feature-list">
+              <div className="auth-feature-item">
+                <div className="auth-feature-icon">⚡</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>6-Hour Live Auto-Sync</div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>
+                    Remotive, Devpost, Codeforces, Himalayas, JSearch &amp; custom RSS feeds.
+                  </div>
+                </div>
+              </div>
+              <div className="auth-feature-item">
+                <div className="auth-feature-icon">📍</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>28 States &amp; 400+ Cities</div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>
+                    Strict skill, goal &amp; city matching across jobs, hackathons, scholarships &amp; talent events.
+                  </div>
+                </div>
+              </div>
+              <div className="auth-feature-item">
+                <div className="auth-feature-icon">🛡️</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>1-Click Moderation &amp; Audit Logs</div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>
+                    Full verification queue, user reports resolution, and RBAC team management.
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <p style={{ marginTop: 0, marginBottom: 18, color: 'var(--muted)', fontSize: 13.5 }}>
-            Sign in with your admin account to manage opportunities, locations, and reports.
-          </p>
-          {authError && (
-            <div style={{ background: '#fee2e2', color: '#991b1b', padding: 10, borderRadius: 8, marginBottom: 12, fontSize: 13 }}>
-              {authError}
-            </div>
-          )}
-          <form className="form-grid" onSubmit={handleLogin} suppressHydrationWarning>
-            <input
-              className="input"
-              type="email"
-              placeholder="Admin email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <input
-              className="input"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button className="btn btn-primary" style={{ padding: '11px 14px' }} type="submit" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign In to Dashboard'}
-            </button>
-          </form>
-          <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
-            <Link href="/landing" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+
+          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 13.5, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+            <Link href="/landing" style={{ color: '#e0e7ff', fontWeight: 600, textDecoration: 'none' }}>
               Landing Page →
             </Link>
-            <Link href="/discover" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+            <Link href="/discover" style={{ color: '#e0e7ff', fontWeight: 600, textDecoration: 'none' }}>
               Browse Public Feed →
             </Link>
-            <Link href="/submit" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+            <Link href="/submit" style={{ color: '#e0e7ff', fontWeight: 600, textDecoration: 'none' }}>
               Organizer? Submit Opportunity →
             </Link>
           </div>
-        </div>
+        </section>
+
+        <section className="auth-form-pane">
+          <div className="auth-card">
+            <div className="auth-tabs" role="tablist">
+              <button
+                type="button"
+                className={`auth-tab ${authMode === 'login' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                }}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                className={`auth-tab ${authMode === 'signup' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthMode('signup');
+                  setAuthError('');
+                }}
+              >
+                Sign Up
+              </button>
+            </div>
+
+            <div style={{ marginBottom: 18 }}>
+              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0f172a' }}>
+                {authMode === 'login' ? 'Welcome back' : 'Create your MAUKA account'}
+              </h2>
+              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: '#64748b' }}>
+                {authMode === 'login'
+                  ? 'Sign in to access the MAUKA Admin Console.'
+                  : 'Register with your name, email, and city to get started.'}
+              </p>
+            </div>
+
+            {authNotice && (
+              <div style={{ background: '#dcfce7', color: '#166534', padding: 12, borderRadius: 10, marginBottom: 14, fontSize: 13, lineHeight: 1.45 }}>
+                {authNotice}
+              </div>
+            )}
+            {authError && (
+              <div style={{ background: '#fee2e2', color: '#991b1b', padding: 12, borderRadius: 10, marginBottom: 14, fontSize: 13, lineHeight: 1.45 }}>
+                {authError}
+              </div>
+            )}
+
+            <form
+              className="form-grid"
+              onSubmit={authMode === 'login' ? handleLogin : handleSignup}
+              suppressHydrationWarning
+            >
+              {authMode === 'signup' && (
+                <div>
+                  <label className="auth-field-label">Full Name</label>
+                  <input
+                    className="input"
+                    type="text"
+                    placeholder="e.g. Divya Sharma"
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="auth-field-label">Email Address</label>
+                <input
+                  className="input"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="auth-field-label">Password</label>
+                <div className="auth-password-wrap">
+                  <input
+                    className="input"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder={authMode === 'signup' ? 'Minimum 8 characters' : 'Enter your password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{ paddingRight: 58 }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+
+              {authMode === 'signup' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div>
+                    <label className="auth-field-label">City</label>
+                    <input
+                      className="input"
+                      type="text"
+                      placeholder="Jaipur"
+                      value={signupCity}
+                      onChange={(e) => setSignupCity(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="auth-field-label">State</label>
+                    <input
+                      className="input"
+                      type="text"
+                      placeholder="Rajasthan"
+                      value={signupState}
+                      onChange={(e) => setSignupState(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button className="auth-submit-btn" type="submit" disabled={loading}>
+                {loading
+                  ? authMode === 'login'
+                    ? 'Signing in...'
+                    : 'Creating account...'
+                  : authMode === 'login'
+                    ? 'Sign In to Dashboard'
+                    : 'Create Account'}
+              </button>
+            </form>
+
+            <div style={{ marginTop: 18, textAlign: 'center', fontSize: 13, color: '#64748b' }}>
+              {authMode === 'login' ? (
+                <>
+                  Don&apos;t have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('signup');
+                      setAuthError('');
+                    }}
+                    style={{ background: 'none', border: 0, color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    Sign Up
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                    }}
+                    style={{ background: 'none', border: 0, color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    Sign In
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
       </main>
     );
   }
