@@ -46,12 +46,19 @@ export const adminApi = {
     if (params.state) query.set('state', params.state);
     if (params.city) query.set('city', params.city);
     if (params.q) query.set('q', params.q);
+    if (params.page) query.set('page', String(params.page));
     const qs = query.toString();
     return request(`/admin/opportunities${qs ? `?${qs}` : ''}`, { token });
   },
 
   createDraft: (token, data) =>
     request('/admin/opportunities', { method: 'POST', body: data, token }),
+
+  updateOpportunity: (token, id, data) =>
+    request(`/admin/opportunities/${id}`, { method: 'PATCH', body: data, token }),
+
+  deleteOpportunity: (token, id) =>
+    request(`/admin/opportunities/${id}`, { method: 'DELETE', token }),
 
   syncPublicJobs: (token) =>
     request('/admin/sync/remotive', { method: 'POST', token }),
@@ -81,6 +88,33 @@ export const adminApi = {
 
   listReports: (token) => request('/admin/reports', { token }),
 
+  listUsers: (token) => request('/admin/users', { token }),
+
+  listSources: (token) => request('/admin/sources', { token }),
+
+  toggleSource: (token, id, enabled) =>
+    request(`/admin/sources/${id}`, { method: 'PATCH', body: { enabled }, token }),
+
+  deleteSource: (token, id) =>
+    request(`/admin/sources/${id}`, { method: 'DELETE', token }),
+
+  updateUserRole: (token, id, role) =>
+    request(`/admin/users/${id}/role`, { method: 'PATCH', body: { role }, token }),
+
+  deleteMyAccount: (token) =>
+    request('/users/me', { method: 'DELETE', token }),
+
   submitPublicOpportunity: (data) =>
     request('/opportunities/submit', { method: 'POST', body: data }),
+
+  listPublicOpportunities: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set('q', params.q);
+    if (params.category) query.set('category', params.category);
+    if (params.state) query.set('state', params.state);
+    if (params.city) query.set('city', params.city);
+    if (params.closingSoon) query.set('closingSoon', 'true');
+    const qs = query.toString();
+    return request(`/opportunities${qs ? `?${qs}` : ''}`);
+  },
 };

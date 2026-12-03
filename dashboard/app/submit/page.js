@@ -84,7 +84,10 @@ export default function SubmitOpportunityPage() {
               </div>
             </div>
           </div>
-          <Link href="/" className="btn">Admin Login</Link>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link href="/discover" className="btn">Public Feed</Link>
+            <Link href="/" className="btn">Admin Login</Link>
+          </div>
         </div>
 
         {successId && (

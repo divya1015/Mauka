@@ -12,19 +12,20 @@ const CATEGORIES = [
   { id: 'scholarships_programmes', label: 'Scholarships & Programmes' },
 ];
 
-export default function CreateDraftModal({ token, onClose, onCreated }) {
+export default function CreateDraftModal({ token, initialOpportunity = null, onClose, onCreated }) {
+  const isEdit = Boolean(initialOpportunity?._id);
   const [form, setForm] = useState({
-    title: '',
-    category: 'competitions',
-    organizationName: '',
-    city: 'Jaipur',
-    state: 'Rajasthan',
-    mode: 'not_specified',
-    sourceUrl: '',
-    officialApplyUrl: '',
-    offlineContactRoute: '',
-    description: '',
-    deadline: '',
+    title: initialOpportunity?.title || '',
+    category: initialOpportunity?.category || 'competitions',
+    organizationName: initialOpportunity?.organizationName || '',
+    city: initialOpportunity?.city || 'Jaipur',
+    state: initialOpportunity?.state || 'Rajasthan',
+    mode: initialOpportunity?.mode || 'not_specified',
+    sourceUrl: initialOpportunity?.sourceUrl || '',
+    officialApplyUrl: initialOpportunity?.officialApplyUrl || '',
+    offlineContactRoute: initialOpportunity?.offlineContactRoute || '',
+    description: initialOpportunity?.description || '',
+    deadline: initialOpportunity?.deadline ? String(initialOpportunity.deadline).slice(0, 10) : '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -47,7 +48,11 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
         ...(form.offlineContactRoute ? { offlineContactRoute: form.offlineContactRoute } : {}),
         ...(form.deadline ? { deadline: form.deadline } : {}),
       };
-      await adminApi.createDraft(token, payload);
+      if (isEdit) {
+        await adminApi.updateOpportunity(token, initialOpportunity._id, payload);
+      } else {
+        await adminApi.createDraft(token, payload);
+      }
       onCreated();
       onClose();
     } catch (err) {
@@ -62,7 +67,7 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(15, 23, 42, 0.5)',
+        background: 'rgba(15, 23, 42, 0.55)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -70,9 +75,11 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
         zIndex: 50,
       }}
     >
-      <div className="card" style={{ width: '100%', maxWidth: 600, maxHeight: '90vh', overflowY: 'auto' }}>
+      <div className="card" style={{ width: '100%', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Create Verified Draft Opportunity</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>
+            {isEdit ? 'Edit Opportunity' : 'Create Verified Opportunity'}
+          </h2>
           <button className="btn" onClick={onClose} type="button">Close</button>
         </div>
 
@@ -82,7 +89,7 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+        <form onSubmit={handleSubmit} className="form-grid" suppressHydrationWarning>
           <input
             className="input"
             placeholder="Exact source-backed title *"
@@ -120,12 +127,18 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
             required
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
             <input
               className="input"
               placeholder="City (default Jaipur)"
               value={form.city}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
+            />
+            <input
+              className="input"
+              placeholder="State (e.g. Rajasthan)"
+              value={form.state}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
             />
             <input
               className="input"
@@ -171,7 +184,7 @@ export default function CreateDraftModal({ token, onClose, onCreated }) {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button className="btn" type="button" onClick={onClose}>Cancel</button>
             <button className="btn btn-primary" type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : 'Save as Pending Draft'}
+              {submitting ? 'Saving...' : (isEdit ? 'Save Changes' : 'Publish Opportunity')}
             </button>
           </div>
         </form>
