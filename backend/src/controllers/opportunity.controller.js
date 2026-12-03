@@ -67,6 +67,14 @@ export function buildPublicOpportunityFilter(query, now = new Date()) {
     ];
   }
 
+  if (query.closingSoon) {
+    const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    filter.$and = [
+      ...(filter.$and || []),
+      { deadline: { $gte: now, $lte: sevenDaysLater } },
+    ];
+  }
+
   return filter;
 }
 
@@ -216,9 +224,18 @@ export async function saveOpportunity(req, res, next) {
       return next(new AppError('Opportunity not found', 404, 'NOT_FOUND'));
     }
 
+    const status = req.body?.status === 'applied' ? 'applied' : 'saved';
+    const update = {
+      $setOnInsert: { user: req.user._id, opportunity: opportunityId },
+      $set: {
+        status,
+        ...(status === 'applied' ? { appliedAt: new Date() } : {}),
+      },
+    };
+
     const saved = await SavedOpportunity.findOneAndUpdate(
       { user: req.user._id, opportunity: opportunityId },
-      { $setOnInsert: { user: req.user._id, opportunity: opportunityId } },
+      update,
       { upsert: true, new: true }
     ).lean();
 

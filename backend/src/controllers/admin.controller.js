@@ -4,6 +4,7 @@ import { Opportunity } from '../models/Opportunity.js';
 import { Organization } from '../models/Organization.js';
 import { Report } from '../models/Report.js';
 import { Source } from '../models/Source.js';
+import { User } from '../models/User.js';
 import { VerificationLog } from '../models/VerificationLog.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { syncJSearchJobs, syncRapidApiEvents } from '../services/rapidApiSync.service.js';
@@ -20,12 +21,24 @@ async function recordLog({ opportunityId, reviewerId, action, notes }) {
 
 export async function getAdminMetrics(_req, res, next) {
   try {
-    const [activeCount, pendingCount, expiredCount, openReportsCount] = await Promise.all([
-      Opportunity.countDocuments({ listingStatus: 'active', verificationStatus: 'approved' }),
-      Opportunity.countDocuments({ verificationStatus: 'pending' }),
-      Opportunity.countDocuments({ listingStatus: 'expired' }),
-      Report.countDocuments({ reviewStatus: 'pending' }),
-    ]);
+    const [activeCount, pendingCount, expiredCount, openReportsCount, byCategory, byCity] =
+      await Promise.all([
+        Opportunity.countDocuments({ listingStatus: 'active', verificationStatus: 'approved' }),
+        Opportunity.countDocuments({ verificationStatus: 'pending' }),
+        Opportunity.countDocuments({ listingStatus: 'expired' }),
+        Report.countDocuments({ reviewStatus: 'pending' }),
+        Opportunity.aggregate([
+          { $match: { listingStatus: 'active', verificationStatus: 'approved' } },
+          { $group: { _id: '$category', count: { $sum: 1 } } },
+          { $sort: { count: -1 } },
+        ]),
+        Opportunity.aggregate([
+          { $match: { listingStatus: 'active', verificationStatus: 'approved' } },
+          { $group: { _id: '$city', count: { $sum: 1 } } },
+          { $sort: { count: -1 } },
+          { $limit: 6 },
+        ]),
+      ]);
 
     return res.status(200).json({
       success: true,
@@ -34,6 +47,8 @@ export async function getAdminMetrics(_req, res, next) {
         pendingReview: pendingCount,
         expiredListings: expiredCount,
         openReports: openReportsCount,
+        categoryBreakdown: byCategory.map((c) => ({ category: c._id, count: c.count })),
+        topCities: byCity.map((c) => ({ city: c._id || 'Not specified', count: c.count })),
       },
     });
   } catch (err) {
@@ -420,6 +435,44 @@ export async function expireOpportunity(req, res, next) {
   }
 }
 
+export async function listUsers(_req, res, next) {
+  try {
+    const users = await User.find()
+      .select('name email role city state isActive createdAt')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    return res.status(200).json({ success: true, data: users });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateUserRole(req, res, next) {
+  try {
+    const { id } = req.params;
+    const role = req.body?.role;
+    if (!mongoose.isValidObjectId(id) || !['user', 'admin'].includes(role)) {
+      return next(new AppError('Valid user ID and role (user/admin) required', 400, 'INVALID_INPUT'));
+    }
+
+    const updated = await User.findByIdAndUpdate(
+      id,
+      { $set: { role } },
+      { new: true }
+    )
+      .select('name email role city state isActive')
+      .lean();
+
+    if (!updated) {
+      return next(new AppError('User not found', 404, 'NOT_FOUND'));
+    }
+    return res.status(200).json({ success: true, data: updated });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function listAuditLogs(req, res, next) {
   try {
     const logs = await VerificationLog.find()
@@ -479,6 +532,52 @@ export async function createSource(req, res, next) {
   try {
     const source = await Source.create(req.body);
     return res.status(201).json({ success: true, data: source });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateSource(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return next(new AppError('Invalid source ID', 400, 'INVALID_ID'));
+    }
+    const updated = await Source.findByIdAndUpdate(
+      id,
+      { $set: { enabled: Boolean(req.body?.enabled) } },
+      { new: true }
+    ).lean();
+    if (!updated) {
+      return next(new AppError('Source not found', 404, 'NOT_FOUND'));
+    }
+    return res.status(200).json({ success: true, data: updated });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteSource(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return next(new AppError('Invalid source ID', 400, 'INVALID_ID'));
+    }
+    await Source.deleteOne({ _id: id });
+    return res.status(200).json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteOpportunity(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return next(new AppError('Invalid opportunity ID', 400, 'INVALID_ID'));
+    }
+    await Opportunity.deleteOne({ _id: id });
+    return res.status(200).json({ success: true, data: { deleted: true } });
   } catch (err) {
     return next(err);
   }

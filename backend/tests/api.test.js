@@ -165,3 +165,11 @@ test('POST /api/opportunities/submit validates required sourceUrl and apply rout
   assert.equal(res.status, 400);
   assert.equal(res.body.success, false);
 });
+
+test('buildPublicOpportunityFilter supports closingSoon 7-day window', () => {
+  const now = new Date('2026-12-03T00:00:00Z');
+  const filter = buildPublicOpportunityFilter({ closingSoon: true }, now);
+  assert.ok(Array.isArray(filter.$and));
+  assert.ok(filter.$and[0].deadline.$gte);
+  assert.ok(filter.$and[0].deadline.$lte);
+});

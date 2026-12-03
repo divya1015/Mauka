@@ -1,4 +1,6 @@
+import { Notification } from '../models/Notification.js';
 import { Opportunity } from '../models/Opportunity.js';
+import { SavedOpportunity } from '../models/SavedOpportunity.js';
 import { Source } from '../models/Source.js';
 import { syncJSearchJobs, syncRapidApiEvents } from './rapidApiSync.service.js';
 import { importRssFeedUrl } from './rssSync.service.js';
@@ -253,7 +255,53 @@ async function syncBuiltInSources() {
   return created;
 }
 
+export async function expireOutdatedOpportunities(now = new Date()) {
+  const result = await Opportunity.updateMany(
+    { listingStatus: 'active', deadline: { $lt: now } },
+    { $set: { listingStatus: 'expired' } }
+  );
+  return result.modifiedCount || 0;
+}
+
+export async function createDeadlineReminders(now = new Date()) {
+  const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  const closingSoonOpps = await Opportunity.find({
+    listingStatus: 'active',
+    verificationStatus: 'approved',
+    deadline: { $gte: now, $lte: threeDaysLater },
+  })
+    .select('_id title deadline')
+    .lean();
+
+  let sent = 0;
+  for (const opp of closingSoonOpps) {
+    const savedBy = await SavedOpportunity.find({ opportunity: opp._id, status: 'saved' })
+      .select('user')
+      .lean();
+    for (const entry of savedBy) {
+      const alreadyNotified = await Notification.exists({
+        user: entry.user,
+        opportunity: opp._id,
+        type: 'deadline_reminder',
+      });
+      if (alreadyNotified) continue;
+
+      await Notification.create({
+        user: entry.user,
+        opportunity: opp._id,
+        type: 'deadline_reminder',
+        title: 'Deadline Closing Soon',
+        message: `"${opp.title}" closes on ${new Date(opp.deadline).toDateString()}. Apply before it expires!`,
+      });
+      sent += 1;
+    }
+  }
+  return sent;
+}
+
 export async function runAutoSync() {
+  const expiredCount = await expireOutdatedOpportunities();
+  const remindersSent = await createDeadlineReminders();
   let totalCreated = await syncBuiltInSources();
 
   const savedSources = await Source.find({ enabled: true }).lean();
@@ -267,7 +315,9 @@ export async function runAutoSync() {
     }
   }
 
-  console.log(`[AutoSync] Completed. New opportunities added: ${totalCreated}`);
+  console.log(
+    `[AutoSync] Completed. Added: ${totalCreated}, Expired: ${expiredCount}, Reminders: ${remindersSent}`
+  );
   return totalCreated;
 }
 

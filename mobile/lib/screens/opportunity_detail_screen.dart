@@ -19,6 +19,7 @@ class OpportunityDetailScreen extends StatefulWidget {
 
 class _OpportunityDetailScreenState extends State<OpportunityDetailScreen> {
   bool _saving = false;
+  bool _applied = false;
 
   Future<void> _openUrl(String? rawUrl) async {
     if (rawUrl == null || rawUrl.trim().isEmpty) return;
@@ -55,6 +56,25 @@ class _OpportunityDetailScreenState extends State<OpportunityDetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Saved to your bookmarks')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _markApplied() async {
+    setState(() => _saving = true);
+    try {
+      await widget.api.markApplied(widget.opportunity['_id'] as String);
+      if (mounted) {
+        setState(() => _applied = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Marked as Applied in your Saved tab!')),
         );
       }
     } catch (e) {
@@ -189,6 +209,12 @@ class _OpportunityDetailScreenState extends State<OpportunityDetailScreen> {
               icon: const Icon(Icons.open_in_new),
               label: const Text('Apply on Official Website'),
             ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _saving || _applied ? null : _markApplied,
+            icon: Icon(_applied ? Icons.check_circle : Icons.task_alt),
+            label: Text(_applied ? 'Marked as Applied ✓' : 'Mark as Applied'),
+          ),
           if (item['offlineContactRoute'] != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

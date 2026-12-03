@@ -21,6 +21,7 @@ export const feedQuerySchema = z.object({
   city: z.string().trim().max(300).optional(),
   mode: z.enum(OPPORTUNITY_MODES).optional(),
   forMySkills: z.coerce.boolean().optional(),
+  closingSoon: z.coerce.boolean().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

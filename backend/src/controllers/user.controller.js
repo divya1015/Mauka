@@ -139,6 +139,18 @@ export async function markNotificationRead(req, res, next) {
   }
 }
 
+export async function markAllNotificationsRead(req, res, next) {
+  try {
+    await Notification.updateMany(
+      { user: req.user._id, isRead: false },
+      { $set: { isRead: true } }
+    );
+    return res.status(200).json({ success: true, data: { readAll: true } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function deleteMe(req, res, next) {
   try {
     const userId = req.user._id;

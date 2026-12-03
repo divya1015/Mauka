@@ -5,7 +5,7 @@ class ApiConfig {
   );
 
   static const List<String> fallbackBaseUrls = [
-    'http://192.168.1.14:5001/api',
+    'http://192.168.1.32:5001/api',
     'http://10.0.2.2:5001/api',
   ];
 }

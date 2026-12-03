@@ -66,7 +66,14 @@ export const SUPPORTED_LOCATIONS = [
 ];
 
 export const INDIA_STATES_AND_CITIES = [
-  { state: 'Rajasthan', cities: ['Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Ajmer', 'Bikaner', 'Alwar', 'Sikar'] },
+  {
+    state: 'Rajasthan',
+    cities: [
+      'Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Ajmer', 'Bikaner', 'Alwar', 'Sikar',
+      'Bhilwara', 'Pali', 'Sri Ganganagar', 'Bharatpur', 'Jaisalmer', 'Barmer',
+      'Jhunjhunu', 'Chittorgarh', 'Bundi', 'Tonk', 'Sawai Madhopur', 'Nagaur',
+    ],
+  },
   { state: 'Delhi', cities: ['New Delhi', 'Delhi NCR'] },
   { state: 'Maharashtra', cities: ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Aurangabad', 'Thane'] },
   { state: 'Karnataka', cities: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi'] },

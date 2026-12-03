@@ -1,0 +1,11 @@
+{
+  "name": "mauka-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix dashboard run dev",
+    "dev:dashboard": "npm --prefix dashboard run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "test:backend": "npm --prefix backend test"
+  }
+}

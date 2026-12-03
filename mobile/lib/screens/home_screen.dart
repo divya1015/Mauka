@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import 'edit_preferences_screen.dart';
 import 'location_picker_sheet.dart';
+import 'map_screen.dart';
+import 'notifications_screen.dart';
 import 'opportunity_detail_screen.dart';
+import 'submit_opportunity_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ApiClient api;
@@ -20,7 +23,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _initializedLocation = false;
   String? _error;
   String? _selectedCategory;
+  String? _selectedMode;
+  String _savedFilter = 'all';
   bool _forMySkills = true;
+  bool _closingSoon = false;
   String? _selectedState;
   List<String> _selectedCities = [];
   String _searchQuery = '';
@@ -60,7 +66,9 @@ class _HomeScreenState extends State<HomeScreen> {
           q: _searchQuery,
           state: _selectedState,
           city: _selectedCities.isEmpty ? null : _selectedCities.join(','),
+          mode: _selectedMode,
           forMySkills: _forMySkills,
+          closingSoon: _closingSoon,
         ),
         widget.api.getSavedOpportunities(),
         widget.api.getNotifications(),
@@ -92,7 +100,9 @@ class _HomeScreenState extends State<HomeScreen> {
         q: _searchQuery,
         state: _selectedState,
         city: _selectedCities.isEmpty ? null : _selectedCities.join(','),
+        mode: _selectedMode,
         forMySkills: _forMySkills,
+        closingSoon: _closingSoon,
       );
       if (mounted) setState(() => _opportunities = list);
     } catch (e) {
@@ -209,6 +219,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MapScreen(api: widget.api, opportunities: _opportunities),
+              ),
+            ),
+            icon: const Icon(Icons.map_outlined),
+            tooltip: 'Map View',
+          ),
+          IconButton(
             onPressed: _openNotifications,
             icon: Badge(
               isLabelVisible: _notifications.any((n) => n['isRead'] != true),
@@ -220,6 +240,16 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(onPressed: _loadInitial, icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh'),
         ],
       ),
+      floatingActionButton: _tabIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => SubmitOpportunityScreen(api: widget.api)),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Submit'),
+            )
+          : null,
       body: _tabIndex == 0
           ? _buildFeedTab()
           : _tabIndex == 1
@@ -276,10 +306,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                         label: const Text('All'),
-                        selected: _selectedCategory == null && !_forMySkills,
+                        selected: _selectedCategory == null && !_forMySkills && !_closingSoon && _selectedMode == null,
                         onSelected: (_) {
                           _selectedCategory = null;
+                          _selectedMode = null;
                           _forMySkills = false;
+                          _closingSoon = false;
                           _refreshFeed();
                         },
                       ),
@@ -296,6 +328,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        avatar: const Icon(Icons.schedule, size: 16),
+                        label: const Text('Closing Soon'),
+                        selected: _closingSoon,
+                        onSelected: (selected) {
+                          _closingSoon = selected;
+                          _refreshFeed();
+                        },
+                      ),
+                    ),
+                    for (final m in [('online', 'Online'), ('offline', 'Offline'), ('hybrid', 'Hybrid')])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(m.$2),
+                          selected: _selectedMode == m.$1,
+                          onSelected: (selected) {
+                            _selectedMode = selected ? m.$1 : null;
+                            _refreshFeed();
+                          },
+                        ),
+                      ),
                     ..._categories.map((cat) {
                       final id = cat['id'] as String;
                       return Padding(
@@ -423,6 +479,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
+                  if (item['_appliedStatus'] == true) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDBEAFE),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Applied ✓',
+                        style: TextStyle(color: Color(0xFF1E40AF), fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   const Icon(Icons.verified, size: 16, color: Color(0xFF16A34A)),
                 ],
@@ -469,79 +539,77 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSavedTab() {
-    if (_saved.isEmpty) {
-      return const Center(
-        child: Text('No saved opportunities yet.\nBookmark listings to find them quickly.', textAlign: TextAlign.center),
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _saved.length,
-      itemBuilder: (context, idx) {
-        final entry = _saved[idx] as Map<String, dynamic>;
-        final opp = entry['opportunity'] as Map<String, dynamic>?;
-        if (opp == null) return const SizedBox.shrink();
-        return _buildOpportunityCard(opp);
-      },
-    );
-  }
+    final filtered = _saved.where((entry) {
+      if (_savedFilter == 'applied') return entry['status'] == 'applied';
+      if (_savedFilter == 'saved') return entry['status'] != 'applied';
+      return true;
+    }).toList();
 
-  Future<void> _openNotifications() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
             children: [
-              const Text('Notifications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              if (_notifications.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'No notifications yet. Relevant opportunities & deadline reminders will appear here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF64748B)),
-                  ),
-                )
-              else
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _notifications.length,
-                    itemBuilder: (_, idx) {
-                      final n = _notifications[idx] as Map<String, dynamic>;
-                      final unread = n['isRead'] != true;
-                      return ListTile(
-                        leading: Icon(
-                          unread ? Icons.notifications_active : Icons.notifications_none,
-                          color: unread ? const Color(0xFF3B4CCA) : Colors.grey,
-                        ),
-                        title: Text(n['title']?.toString() ?? 'Update'),
-                        subtitle: Text(n['message']?.toString() ?? ''),
-                        onTap: () async {
-                          if (unread && n['_id'] != null) {
-                            await widget.api.markNotificationRead(n['_id'].toString());
-                            if (mounted) {
-                              setState(() => n['isRead'] = true);
-                            }
-                          }
-                        },
-                      );
-                    },
+              for (final f in [('all', 'All'), ('saved', 'Saved'), ('applied', 'Applied ✓')])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(f.$2),
+                    selected: _savedFilter == f.$1,
+                    onSelected: (_) => setState(() => _savedFilter = f.$1),
                   ),
                 ),
             ],
           ),
         ),
-      ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(
+                  child: Text(
+                    'No items in this list yet.\nBookmark or mark opportunities as Applied.',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, idx) {
+                    final entry = filtered[idx] as Map<String, dynamic>;
+                    final opp = entry['opportunity'] as Map<String, dynamic>?;
+                    if (opp == null) return const SizedBox.shrink();
+                    final isApplied = entry['status'] == 'applied';
+                    final oppWithBadge = isApplied ? {...opp, '_appliedStatus': true} : opp;
+                    return Stack(
+                      children: [
+                        _buildOpportunityCard(oppWithBadge),
+                        Positioned(
+                          right: 8,
+                          bottom: 18,
+                          child: IconButton(
+                            icon: const Icon(Icons.bookmark_remove_outlined, color: Color(0xFF64748B)),
+                            tooltip: 'Remove',
+                            onPressed: () async {
+                              await widget.api.removeSavedOpportunity(opp['_id'].toString());
+                              await _loadInitial();
+                            },
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
     );
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => NotificationsScreen(api: widget.api)),
+    );
+    await _loadInitial();
   }
 
   void _showPrivacyAndTerms() {

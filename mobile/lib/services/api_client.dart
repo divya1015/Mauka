@@ -157,14 +157,18 @@ class ApiClient {
     String? category,
     String? state,
     String? city,
+    String? mode,
     bool forMySkills = false,
+    bool closingSoon = false,
   }) async {
     final params = <String, String>{};
     if (q != null && q.isNotEmpty) params['q'] = q;
     if (category != null && category.isNotEmpty) params['category'] = category;
     if (state != null && state.isNotEmpty) params['state'] = state;
     if (city != null && city.isNotEmpty) params['city'] = city;
+    if (mode != null && mode.isNotEmpty) params['mode'] = mode;
     if (forMySkills) params['forMySkills'] = 'true';
+    if (closingSoon) params['closingSoon'] = 'true';
     final query = Uri(queryParameters: params).query;
     final res = await _request('/opportunities${query.isNotEmpty ? '?$query' : ''}', auth: true);
     return res['data'] as List<dynamic>;
@@ -176,7 +180,11 @@ class ApiClient {
   }
 
   Future<void> saveOpportunity(String id) async {
-    await _request('/saved/$id', method: 'POST', auth: true);
+    await _request('/saved/$id', method: 'POST', body: {'status': 'saved'}, auth: true);
+  }
+
+  Future<void> markApplied(String id) async {
+    await _request('/saved/$id', method: 'POST', body: {'status': 'applied'}, auth: true);
   }
 
   Future<void> removeSavedOpportunity(String id) async {
@@ -195,6 +203,11 @@ class ApiClient {
     });
   }
 
+  Future<Map<String, dynamic>> getOpportunityById(String id) async {
+    final res = await _request('/opportunities/$id');
+    return res['data'] as Map<String, dynamic>;
+  }
+
   Future<List<dynamic>> getNotifications() async {
     final res = await _request('/notifications', auth: true);
     return res['data'] as List<dynamic>;
@@ -204,8 +217,17 @@ class ApiClient {
     await _request('/notifications/$id/read', method: 'PATCH', auth: true);
   }
 
+  Future<void> markAllNotificationsRead() async {
+    await _request('/notifications/read-all', method: 'PATCH', auth: true);
+  }
+
   Future<void> deleteAccount() async {
     await _request('/users/me', method: 'DELETE', auth: true);
     await clearToken();
+  }
+
+  Future<Map<String, dynamic>> submitOpportunity(Map<String, dynamic> payload) async {
+    final res = await _request('/opportunities/submit', method: 'POST', body: payload);
+    return res['data'] as Map<String, dynamic>;
   }
 }
